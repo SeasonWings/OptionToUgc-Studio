@@ -57,8 +57,8 @@ npm test
 
 ## GitHub Actions (Windows Build & Release)
 
-- Every push to `main` and every pull request runs Node & Rust tests and uploads the built `OptionToUgc-Studio.exe` + portable `.zip` as a workflow artifact.
-- Pushing a version tag (e.g. `git tag v1.0.0 && git push origin v1.0.0`) automatically publishes a GitHub Release with `OptionToUgc-Studio.exe`, `OptionToUgc-Studio-windows-x64.zip`, and `SHA256SUMS.txt`.
+- Every push to `main` (or manual workflow dispatch) runs Node & Rust tests, uploads build artifacts, and automatically updates the `latest` rolling pre-release with `OptionToUgc-Studio.exe`, `OptionToUgc-Studio-windows-x64.zip`, and `SHA256SUMS.txt`.
+- Pushing a version tag (e.g. `git tag v1.0.0 && git push origin v1.0.0`) automatically publishes a versioned GitHub Release marked as Latest with generated release notes and downloadable binaries.
 
 ## License
 
