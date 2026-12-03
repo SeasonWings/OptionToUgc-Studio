@@ -1,6 +1,6 @@
 # OptionToUgc Studio (Tauri 2 Desktop App)
 
-Visual desktop studio built with **Tauri 2 (Rust + HTML5/CSS3/JS)** for converting Chunithm **Option** song packages (`Music.xml` + `*.c2s` + `cueFile/*.acb|.awb` + `.dds` jackets) into **UMIGURI / HITOMIRI UGC** song packages with guaranteed **`musicID` parity**, plus built-in **Jacket → PNG** and **WAV → MP3 (LAME)** conversion.
+Visual desktop studio built with **Tauri 2 (Rust + HTML5/CSS3/JS)** for converting Chunithm **Option** song packages (`Music.xml` + `*.c2s` + `cueFile/*.acb|.awb` + `.dds` jackets) into **UMIGURI UGC** song packages with guaranteed **`musicID` parity**, plus built-in **Jacket → PNG** and **WAV → MP3 (LAME)** conversion.
 
 Requires **no .NET runtime** and **no Node.js** at runtime (uses the built-in Windows WebView2 runtime).
 
@@ -16,12 +16,12 @@ Requires **no .NET runtime** and **no Node.js** at runtime (uses the built-in Wi
   - **By Genre (`按分类`)**: `<output>/music/<分类>/music<id>/`
   - **By Version (`按版本`)**: `<output>/music/<版本>/music<id>/` (uses `ReleaseTag.xml` `<titleName>`, e.g. `CHUNITHM LUMINOUS PLUS`)
 - **Guaranteed `musicID` Parity**:
-  - Emits `@SONGID\t<id>` using the exact integer `<name><id>` parsed from `Music.xml` (matching HITOMIRI `OptionMusicBackend` + `OptionUgc.Emit`).
+  - Emits `@SONGID\t<id>` using the exact integer `<name><id>` parsed from `Music.xml`.
   - The desktop and Web converters rescan the output to verify the decimal song ID, difficulty set, directory, resolved category, and chart version.
-- **HITOMIRI grouping**:
-  - Writes the trimmed `ReleaseTag.xml` title to `@CHARTVER`, using the `Music.xml` release tag name when the title is unavailable. HITOMIRI groups empty versions under `HITOMIRI`.
-  - The default `original` policy writes the Option genre. `folder` omits `@GENRE` so HITOMIRI uses the category directory. `group` writes the export group name into `@GENRE`. The default works with either directory layout because HITOMIRI uses an authored genre when both `@GENRE` and `@CHARTVER` are present.
-  - The preview and conversion log show the category and version group. Older clients can still send `syncGenreHeader: true` for `group` or `false` for `original`.
+- **Category & Version Headers**:
+  - Writes the trimmed `ReleaseTag.xml` title to `@CHARTVER`, falling back to the `Music.xml` release tag name when the title is unavailable.
+  - Supports `original` (writes Option genre to `@GENRE`), `folder` (omits `@GENRE` so the folder name is used), and `group` (writes the export group name into `@GENRE`) policies.
+  - The preview and conversion log show the resolved category and version group.
 - **Standard UGC v8**:
   - Uses musical bars with 480 ticks per beat. Mid-bar meter changes shorten the preceding bar while absolute note, tempo, and scroll positions remain on the original C2S grid.
   - Uses v8 private-use coordinate digits, hidden slide continuations, standard AirCrush axes and intervals, native Ex heads, and native Air attachment. Zero-length ground chains retain their head judgment.
@@ -63,14 +63,3 @@ npm test
 ## License
 
 Released under the [MIT License](LICENSE).
-
-
-## Verify against the HITOMIRI parser
-
-The corpus check compiles the pinned `98c8dd36` parser and scanner directly from Git, validates every `.c2s` in the Option root, then compares the Rust and Node UGC bytes. It uses temporary output and removes it after the run. Supply the local HITOMIRI Git checkout and Unity's Roslyn compiler. This check uses .NET 8 or later.
-
-```powershell
-./test/check-hitomiri.ps1 -ReferenceRepo <hitomiri-checkout> -OptionRoot <option-root> -Csc <unity-editor>/Data/DotNetSdkRoslyn/csc.dll
-```
-
-HITOMIRI can absorb an authored EX tap that exactly overlaps a Hold or Slide head into that long note under `EXLONG`. The corpus check accounts for that native behavior and checks for additional scoring EX taps.
