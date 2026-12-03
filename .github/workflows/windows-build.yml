@@ -1,0 +1,90 @@
+name: Windows Build & Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build-windows:
+    name: Build & Test (Windows x64)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Run Node.js tests
+        run: npm test
+
+      - name: Run Rust tests
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml -- --nocapture
+
+      - name: Build Tauri Release (Windows x64)
+        run: cargo build --release --locked --manifest-path src-tauri/Cargo.toml
+
+      - name: Package portable Windows artifacts
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/portable | Out-Null
+          Copy-Item -Force src-tauri/target/release/option-to-ugc-studio.exe dist/OptionToUgc-Studio.exe
+          Copy-Item -Force dist/OptionToUgc-Studio.exe dist/portable/OptionToUgc-Studio.exe
+          Copy-Item -Force README.md dist/portable/README.md
+          Copy-Item -Force LICENSE dist/portable/LICENSE
+          Compress-Archive -Path dist/portable/* -DestinationPath dist/OptionToUgc-Studio-windows-x64.zip -Force
+          Remove-Item -Recurse -Force dist/portable
+
+          $hashes = @(
+            Get-FileHash dist/OptionToUgc-Studio.exe -Algorithm SHA256
+            Get-FileHash dist/OptionToUgc-Studio-windows-x64.zip -Algorithm SHA256
+          ) | ForEach-Object { "$($_.Hash.ToLowerInvariant())  $(Split-Path $_.Path -Leaf)" }
+          $hashes | Set-Content -Path dist/SHA256SUMS.txt -Encoding utf8NoBOM
+          Get-Content dist/SHA256SUMS.txt
+
+      - name: Upload Windows build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: OptionToUgc-Studio-windows-x64
+          path: |
+            dist/OptionToUgc-Studio.exe
+            dist/OptionToUgc-Studio-windows-x64.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/OptionToUgc-Studio.exe
+            dist/OptionToUgc-Studio-windows-x64.zip
+            dist/SHA256SUMS.txt

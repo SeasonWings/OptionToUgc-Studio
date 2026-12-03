@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Option → UGC Studio</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">DX</div>
+      <div class="brand-text">
+        <h1>Option → UGC Studio <span id="runtimeBadge" class="runtime-badge">Web</span></h1>
+        <p class="brand-sub">Option / UGC 双端 <code>musicID</code> 严格一致 · 支持 曲绘转 PNG 与 WAV 转 MP3</p>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" role="tablist">
+      <button type="button" class="nav-tab active" data-tab="option">Option → UGC 转换</button>
+      <button type="button" class="nav-tab" data-tab="media">媒体工具箱（曲绘转 PNG / WAV 转 MP3）</button>
+    </nav>
+
+    <div class="topbar-right">
+      <div class="path-formula" title="最终输出谱面目录结构">
+        <span class="formula-label">产出结构</span>
+        <code id="topFormula">music / &lt;分类&gt; / music&lt;id&gt;</code>
+      </div>
+      <button id="themeToggle" class="btn btn-ghost btn-xs" type="button" title="切换浅色/深色主题">切换主题</button>
+    </div>
+  </header>
+
+  <!-- TAB 1: Option -> UGC -->
+  <main id="tabOption" class="workspace">
+    <aside class="sidebar">
+      <section class="card">
+        <div class="card-head">
+          <h2>1. Option 源目录</h2>
+          <button id="addInputBtn" class="btn btn-xs btn-secondary" type="button">+ 添加根目录</button>
+        </div>
+        <div id="inputList" class="path-list"></div>
+        <details class="extra-details">
+          <summary>额外 cueFile / releaseTag 目录（可选）</summary>
+          <div id="cueList" class="path-list"></div>
+          <button id="addCueBtn" class="btn btn-xs btn-ghost" type="button">+ 添加辅助目录</button>
+        </details>
+        <div class="card-actions">
+          <button id="scanBtn" class="btn btn-primary btn-full" type="button">扫描 Option 曲库</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>2. 目录分组与命名</h2>
+        </div>
+
+        <label class="field-label">按分类 / 按版本 生成目录</label>
+        <div class="segmented" role="radiogroup" aria-label="目录分组方式">
+          <button type="button" class="seg-btn active" data-groupby="genre">
+            <strong>按分类</strong>
+            <span>ORIGINAL / POPS ...</span>
+          </button>
+          <button type="button" class="seg-btn" data-groupby="version">
+            <strong>按版本</strong>
+            <span>CHUNITHM / LUMINOUS ...</span>
+          </button>
+        </div>
+
+        <div class="tree-preview" id="treePreview">
+          <div class="tree-line"><code>music/</code></div>
+          <div class="tree-line indent-1"><code id="treeGroupSample">ORIGINAL/</code></div>
+          <div class="tree-line indent-2"><code id="treeSongSample">music242/</code></div>
+          <div class="tree-line indent-3 muted"><code id="treeFilesSample">0242_00.ugc · audio.mp3 · jacket.png</code></div>
+        </div>
+
+        <div class="field-row">
+          <label class="field-label" for="genrePolicy">游戏内分类（<code>@GENRE</code>）</label>
+          <select id="genrePolicy" class="select">
+            <option value="original">保留曲目原始分类</option>
+            <option value="folder">读取所在目录名（省略 @GENRE）</option>
+            <option value="group">把导出分组名写入 @GENRE</option>
+          </select>
+          <small>游戏内版本排序始终读取 <code>@CHARTVER</code>。没有版本信息时显示 HITOMIRI，并使用目录名作为分类。</small>
+        </div>
+
+        <div class="field-row">
+          <label class="field-label" for="songDirStyle">单曲目录格式</label>
+          <select id="songDirStyle" class="select">
+            <option value="musicId" selected>music + id（如 music242，推荐）</option>
+            <option value="dataName">dataName 补零（如 music0242）</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>3. 输出与媒体转码</h2>
+        </div>
+        <label class="field-label" for="outputRoot">输出根目录</label>
+        <div class="input-group">
+          <input id="outputRoot" class="input" type="text" placeholder="例如 D:\UGC\output" />
+          <button id="browseOutputBtn" class="btn btn-secondary btn-xs" type="button">浏览</button>
+        </div>
+        <div class="hint" id="resolvedOutputHint">实际写入目录：—</div>
+
+        <div class="two-col-fields">
+          <div class="field-row">
+            <label class="field-label" for="jacketFormat">曲绘格式</label>
+            <select id="jacketFormat" class="select">
+              <option value="png" selected>转为 PNG（推荐）</option>
+              <option value="dds">保留原 DDS</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <label class="field-label" for="audioFormat">音频格式</label>
+            <select id="audioFormat" class="select">
+              <option value="mp3" selected>WAV 转 MP3</option>
+              <option value="wav">保留 WAV</option>
+              <option value="skip">跳过音频</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="two-col-fields">
+          <div class="field-row" id="mp3BitrateWrap">
+            <label class="field-label" for="mp3Bitrate">MP3 码率（LAME 多核）</label>
+            <select id="mp3Bitrate" class="select">
+              <option value="320" selected>320 kbps（无低通最高音质，推荐）</option>
+              <option value="256">256 kbps（无低通高音质）</option>
+              <option value="192">192 kbps（体积均衡）</option>
+              <option value="128">128 kbps（极小体积）</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <label class="field-label" for="criwareMode">CRIWARE 密钥</label>
+            <select id="criwareMode" class="select">
+              <option value="SDHD" selected>SDHD（默认）</option>
+              <option value="SDGS">SDGS</option>
+              <option value="SDHJ">SDHJ</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <label class="field-label" for="hcaKey">自定义 HCA 密钥（留空用预设）</label>
+          <input id="hcaKey" class="input mono" type="password" placeholder="十进制或 0x 十六进制（不记录日志）" autocomplete="off" />
+        </div>
+
+        <div class="check-grid">
+          <label class="check-row compact">
+            <input type="checkbox" id="exportZip" />
+            <span>同步打包单曲可导入 .zip</span>
+          </label>
+          <label class="check-row compact">
+            <input type="checkbox" id="overwrite" checked />
+            <span>覆盖已有目标目录</span>
+          </label>
+          <label class="check-row compact">
+            <input type="checkbox" id="verifyParity" checked />
+            <span>生成后校验 musicID、分类和版本</span>
+          </label>
+        </div>
+
+        <div class="convert-actions">
+          <button id="convertBtn" class="btn btn-accent btn-full" type="button" disabled>
+            开始生成 UGC 曲包
+          </button>
+          <button id="cancelBtn" class="btn btn-danger btn-full hidden" type="button">
+            中止当前任务
+          </button>
+        </div>
+      </section>
+    </aside>
+
+    <section class="stage">
+      <div class="stats-bar">
+        <div class="stat-box">
+          <span class="stat-label">扫描曲目</span>
+          <strong class="stat-val" id="statTotal">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">唯一 musicID</span>
+          <strong class="stat-val" id="statUnique">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">匹配到音频</span>
+          <strong class="stat-val" id="statAudio">0</strong>
+        </div>
+        <div class="stat-box highlight">
+          <span class="stat-label">当前已勾选</span>
+          <strong class="stat-val" id="statSelected">0</strong>
+        </div>
+      </div>
+
+      <section id="jobPanel" class="card job-panel hidden">
+        <div class="job-head">
+          <div>
+            <h2 id="jobTitle">正在生成 UGC 曲包...</h2>
+            <p id="jobSubtitle" class="muted">准备中</p>
+          </div>
+          <div class="job-head-actions">
+            <button id="openOutputBtn" class="btn btn-secondary btn-xs hidden" type="button">打开输出目录</button>
+            <button id="closeJobBtn" class="btn btn-ghost btn-xs hidden" type="button">收起</button>
+          </div>
+        </div>
+
+        <div class="progress-track">
+          <div id="progressFill" class="progress-fill" style="width: 0%"></div>
+        </div>
+
+        <div class="job-metrics">
+          <span>进度：<strong id="jmProgress">0 / 0</strong></span>
+          <span class="ok-text">成功：<strong id="jmOk">0</strong></span>
+          <span class="verify-text">谱面已校验：<strong id="jmVerified">0</strong></span>
+          <span class="warn-text">跳过：<strong id="jmSkipped">0</strong></span>
+          <span class="err-text">失败：<strong id="jmFailed">0</strong></span>
+          <span class="muted">耗时：<strong id="jmElapsed">—</strong></span>
+        </div>
+
+        <div id="parityBanner" class="parity-banner hidden"></div>
+
+        <details id="logDetails" class="log-details" open>
+          <summary>实时转换与校验日志</summary>
+          <div id="logBox" class="log-box"></div>
+        </details>
+      </section>
+
+      <section class="card table-card">
+        <div class="toolbar">
+          <input id="searchInput" class="input search-input" type="search" placeholder="搜索 曲名 / 曲师 / musicID / dataName..." />
+          <select id="filterVersion" class="select filter-select">
+            <option value="">全部版本</option>
+          </select>
+          <select id="filterGenre" class="select filter-select">
+            <option value="">全部分类</option>
+          </select>
+          <select id="filterPack" class="select filter-select">
+            <option value="">全部 Pack</option>
+          </select>
+          <select id="filterAudio" class="select filter-select">
+            <option value="">全部音频状态</option>
+            <option value="yes">仅含音频</option>
+            <option value="no">无音频</option>
+          </select>
+        </div>
+
+        <div class="bulk-bar">
+          <div class="bulk-left">
+            <button id="selectFilteredBtn" class="btn btn-xs btn-secondary" type="button">全选当前筛选</button>
+            <button id="clearFilteredBtn" class="btn btn-xs btn-ghost" type="button">取消当前筛选</button>
+            <span id="filteredCountLabel" class="muted">显示 0 首</span>
+          </div>
+          <div class="bulk-right muted">
+            点击曲目行可试听音频并查看生成的 <code>.ugc</code>（含 <code>@SONGID</code> / <code>@BGM</code> / <code>@JACKET</code>）
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="song-table">
+            <thead>
+              <tr>
+                <th class="col-check"><input type="checkbox" id="masterCheck" title="全选/反选当前筛选" /></th>
+                <th class="col-cover">封面</th>
+                <th class="col-id">musicID</th>
+                <th class="col-title">曲名 / 曲师</th>
+                <th class="col-tags">分类 / 版本</th>
+                <th class="col-diffs">难度</th>
+                <th class="col-path">输出目录预览</th>
+                <th class="col-act">操作</th>
+              </tr>
+            </thead>
+            <tbody id="songTbody">
+              <tr class="empty-row">
+                <td colspan="8">
+                  <div class="empty-state">
+                    <div class="empty-icon">♪</div>
+                    <p>请先在左侧选择 Option 目录，然后点击 <strong>「扫描 Option 曲库」</strong></p>
+                    <small>支持多 Option 根目录优先级合并、单个 Pack 目录或单曲目录，内置原生 Rust cridecoder + LAME MP3 编码</small>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <!-- TAB 2: Standalone Media Converter (曲绘转 PNG / WAV 转 MP3) -->
+  <main id="tabMedia" class="media-workspace hidden">
+    <section class="card media-card">
+      <div class="card-head">
+        <h2>独立批量媒体转换工具（曲绘转 PNG / WAV 转 MP3）</h2>
+        <span class="muted">适用于已有的 UGC 曲包或任意素材目录，可选自动同步修改 <code>.ugc</code> 中的引用且不改动 <code>@SONGID</code></span>
+      </div>
+
+      <div class="media-grid">
+        <div>
+          <label class="field-label" for="mediaInputDir">待转换目录（包含 .dds / 曲绘图片 或 .wav 文件）</label>
+          <div class="input-group">
+            <input id="mediaInputDir" class="input" type="text" placeholder="选择包含曲绘或 WAV 的目录（如已生成的 music 目录）" />
+            <button id="browseMediaInputBtn" class="btn btn-secondary btn-xs" type="button">浏览</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="field-label" for="mediaOutputDir">输出目录（留空则原地输出到源文件同目录）</label>
+          <div class="input-group">
+            <input id="mediaOutputDir" class="input" type="text" placeholder="留空 = 原地生成 .png / .mp3" />
+            <button id="browseMediaOutputBtn" class="btn btn-secondary btn-xs" type="button">浏览</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="media-options">
+        <label class="check-row compact">
+          <input type="checkbox" id="mediaDoPng" checked />
+          <span><strong>曲绘转 PNG</strong>（支持 .dds / .jpg / .webp / .bmp → .png）</span>
+        </label>
+        <label class="check-row compact">
+          <input type="checkbox" id="mediaDoMp3" checked />
+          <span><strong>WAV 转 MP3</strong>（LAME 高音质编码 .wav → .mp3）</span>
+        </label>
+        <div class="inline-field">
+          <label for="mediaMp3Bitrate">MP3 码率：</label>
+          <select id="mediaMp3Bitrate" class="select select-sm">
+            <option value="320" selected>320 kbps（无低通最高音质）</option>
+            <option value="256">256 kbps（无低通高音质）</option>
+            <option value="192">192 kbps</option>
+            <option value="128">128 kbps</option>
+          </select>
+        </div>
+        <label class="check-row compact">
+          <input type="checkbox" id="mediaRecursive" checked />
+          <span>递归扫描所有子目录</span>
+        </label>
+        <label class="check-row compact">
+          <input type="checkbox" id="mediaUpdateUgc" checked />
+          <span>同步更新同目录 <code>.ugc</code> 中的 <code>@JACKET</code> / <code>@BGM</code> 引用</span>
+        </label>
+        <label class="check-row compact">
+          <input type="checkbox" id="mediaOverwrite" checked />
+          <span>覆盖已有同名 .png / .mp3</span>
+        </label>
+        <label class="check-row compact">
+          <input type="checkbox" id="mediaDeleteSource" />
+          <span class="warn-text">转换成功后删除原 .dds / .wav 文件（谨慎勾选）</span>
+        </label>
+      </div>
+
+      <div class="media-actions">
+        <button id="runMediaBtn" class="btn btn-accent" type="button">开始批量转换</button>
+        <button id="openMediaOutBtn" class="btn btn-secondary hidden" type="button">打开输出目录</button>
+      </div>
+
+      <div id="mediaProgressWrap" class="hidden">
+        <div class="progress-track">
+          <div id="mediaProgressFill" class="progress-fill" style="width: 0%"></div>
+        </div>
+        <div class="job-metrics">
+          <span>当前：<strong id="mediaCurrentFile">—</strong></span>
+          <span class="ok-text">曲绘 PNG：<strong id="mediaPngCount">0</strong></span>
+          <span class="ok-text">音频 MP3：<strong id="mediaMp3Count">0</strong></span>
+          <span class="verify-text">更新 UGC：<strong id="mediaUgcCount">0</strong></span>
+          <span class="warn-text">跳过：<strong id="mediaSkipCount">0</strong></span>
+          <span class="err-text">失败：<strong id="mediaFailCount">0</strong></span>
+          <span class="muted">耗时：<strong id="mediaElapsed">—</strong></span>
+        </div>
+        <div id="mediaLogBox" class="log-box media-log-box"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Detail / Preview Drawer -->
+  <div id="drawerBackdrop" class="drawer-backdrop hidden"></div>
+  <aside id="detailDrawer" class="drawer hidden" aria-hidden="true">
+    <div class="drawer-head">
+      <div class="drawer-title-group">
+        <span class="id-pill" id="drawerMusicId">musicID</span>
+        <h2 id="drawerTitle">曲目预览</h2>
+      </div>
+      <button id="closeDrawerBtn" class="btn btn-ghost btn-xs" type="button">关闭</button>
+    </div>
+    <div class="drawer-body">
+      <div class="drawer-hero">
+        <img id="drawerCover" class="drawer-cover" alt="封面" />
+        <div class="drawer-meta">
+          <div class="meta-line"><span class="meta-k">曲师</span><span id="drawerArtist">—</span></div>
+          <div class="meta-line"><span class="meta-k">分类</span><span id="drawerGenre">—</span></div>
+          <div class="meta-line"><span class="meta-k">版本</span><span id="drawerVersion">—</span></div>
+          <div class="meta-line"><span class="meta-k">Pack / 目录</span><code id="drawerSource">—</code></div>
+          <div class="meta-line"><span class="meta-k">输出路径</span><code id="drawerOutPath" class="accent-code">—</code></div>
+          <div class="meta-line"><span class="meta-k">预览区间</span><span id="drawerPreviewRange">—</span></div>
+        </div>
+      </div>
+
+      <div class="drawer-audio-box">
+        <div class="audio-head">
+          <strong>音频实时解码试听</strong>
+          <div class="audio-btns">
+            <button id="loadAudioBtn" class="btn btn-xs btn-secondary" type="button">加载音频</button>
+            <button id="jumpPreviewBtn" class="btn btn-xs btn-ghost" type="button" disabled>跳至预览段</button>
+          </div>
+        </div>
+        <audio id="drawerAudio" controls class="audio-player"></audio>
+        <div id="audioStatus" class="hint">点击「加载音频」实时解码该曲 ACB/AWB</div>
+      </div>
+
+      <div class="drawer-ugc-box">
+        <div class="ugc-head">
+          <strong>生成的 UGC 谱面预览</strong>
+          <div id="ugcTabs" class="ugc-tabs"></div>
+        </div>
+        <pre id="ugcCode" class="ugc-code">加载中...</pre>
+      </div>
+    </div>
+  </aside>
+
+  <div id="toast" class="toast hidden"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

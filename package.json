@@ -1,0 +1,17 @@
+{
+  "name": "option-to-ugc-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tauri 2 visual desktop studio (with optional Node.js Web fallback) for converting Chunithm Option songs into UMIGURI/HITOMIRI UGC packages with guaranteed musicID parity, DDS->PNG, and WAV->MP3.",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/converter.test.mjs",
+    "tauri:test": "cargo test --manifest-path src-tauri/Cargo.toml -- --nocapture",
+    "tauri:dev": "cargo run --manifest-path src-tauri/Cargo.toml",
+    "tauri:build": "cargo build --release --manifest-path src-tauri/Cargo.toml"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
